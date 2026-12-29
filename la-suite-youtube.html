@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Suite !</title>
+<style>
+:root{--bg:#24103a;--case:#3b1c5c;--fg:#fff6ea;--doux:#cdb8ee;--or:#ffc247;--ok:#46d99a;--non:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif;text-align:center}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:3px solid var(--or)}
+header h1{margin:0;font-size:1.5rem;color:var(--or);flex:1}
+main{max-width:720px;margin:auto;padding:14px}
+button{font:inherit;font-weight:700;color:var(--fg);background:var(--case);border:2px solid transparent;border-radius:10px;padding:12px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.or{background:var(--or);color:#24103a}
+.pile{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:14px auto}
+.plateau{display:grid;grid-template-columns:minmax(70px,1fr) 3fr auto;gap:8px;align-items:start}
+.col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.col>*{height:48px;padding:0 6px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.gain{background:var(--case);border-radius:10px;font-weight:700}
+.ici{background:var(--or);color:#24103a}
+.palier{border:2px solid var(--fg)}
+.col.outils>*{width:48px;border-radius:50%}
+small{display:block;color:var(--doux);font-weight:400}
+#video{aspect-ratio:16/9;width:100%;margin-bottom:10px}
+#video iframe{width:100%;height:100%;border:0}
+input,textarea{width:100%;font:inherit;padding:10px;margin:4px 0;border-radius:8px;border:1px solid var(--doux);background:#180a29;color:var(--fg)}
+label{display:block;text-align:left;font-size:.85rem;color:var(--doux);margin-top:6px}
+details{background:var(--case);border-radius:10px;padding:10px;margin:8px 0;text-align:left}
+.paroles{font-size:1.2rem;white-space:pre-line}
+.trou{color:var(--or);font-weight:800}
+</style>
+</head>
+<body>
+<header><span style="width:44px"></span><h1>La Suite !</h1><button id="burger" aria-label="Menu">☰</button></header>
+<main>
+<div id="video" hidden><div id="yt"></div></div>
+<div id="ecran"></div>
+</main>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const GAINS=[250,500,1000,2500,5000,10000,20000,35000,50000,100000];
+const PALIERS=[3,9];
+// Chansons traditionnelles : [titre, paroles avant le trou, mots à trouver, mélodie]
+const s=(titre,paroles,reponse,melodie='')=>({titre,artiste:'Traditionnel',annee:'',lien:'',pause:'',paroles,reponse,melodie});
+const DEFAUT=[
+['Comptines',s('Au clair de la lune','Au clair de la lune,\nMon ami Pierrot,\nPrête-moi ta','plume','C C C D E:2 D:2 C E D D C:4'),s('Frère Jacques','Frère Jacques, Frère Jacques,\nDormez-vous ? Dormez-vous ?\nSonnez les','matines','C D E C C D E C E F G:2 E F G:2')],
+['On danse',s("Sur le pont d'Avignon","Sur le pont d'Avignon\nOn y danse, on y danse\nSur le pont d'Avignon\nOn y danse","tous en rond"),s('Meunier, tu dors','Meunier, tu dors,\nTon moulin va trop vite.\nMeunier, tu dors,\nTon moulin','va trop fort')],
+['Au jardin',s('Auprès de ma blonde',"Dans les jardins d'mon père\nLes lilas sont fleuris\nTous les oiseaux du monde\nViennent y","faire leurs nids"),s('Savez-vous planter les choux','Savez-vous planter les choux\nÀ la mode, à la mode,\nSavez-vous planter les choux\nÀ la mode','de chez nous')],
+['Les animaux',s('Alouette','Alouette, gentille alouette,\nAlouette, je te','plumerai'),s('La mère Michel',"C'est la mère Michel qui a perdu son",'chat')],
+['Sur l’eau',s('Il était un petit navire',"Il était un petit navire\nQui n'avait",'ja ja jamais navigué'),s('À la claire fontaine',"À la claire fontaine\nM'en allant promener\nJ'ai trouvé l'eau si belle\nQue je",'m’y suis baigné')],
+['Personnages',s('Le bon roi Dagobert','Le bon roi Dagobert\nA mis sa culotte','à l’envers'),s('Cadet Rousselle',"Cadet Rousselle a trois maisons\nQui n'ont",'ni poutres ni chevrons')],
+['Sous la pluie et au bois',s('Il pleut, bergère','Il pleut, il pleut, bergère,\nPresse tes','blancs moutons'),s('Nous n’irons plus au bois',"Nous n'irons plus au bois,\nLes lauriers sont",'coupés')],
+['En marche',s('Malbrough','Malbrough s’en va-t-en guerre,\nMironton, mironton,','mirontaine'),s('Trois jeunes tambours',"Trois jeunes tambours\nS'en revenaient",'de guerre')],
+['Petits plaisirs',s("J'ai du bon tabac","J'ai du bon tabac dans ma",'tabatière'),s('Ah ! vous dirai-je maman','Ah ! vous dirai-je maman,\nCe qui cause','mon tourment','C C G G A A G:2 F F E E D D C:2')],
+['La chanson à 100 000',s('Au clair de la lune (suite)',"Ma chandelle est morte,\nJe n'ai plus de feu.\nOuvre-moi ta porte\nPour",'l’amour de Dieu','C C C D E:2 D:2 C E D D C:4'),s('Le bon roi Dagobert (suite)',"Le grand saint Éloi\nLui dit : Ô mon roi,\nVotre Majesté\nEst",'mal culottée')]
+].map(([nom,a,b])=>({nom,chansons:[a,b]}));
+
+const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let themes=lire('themes',DEFAUT), partie=lire('partie',null), courant=null;
+const E=document.getElementById('ecran'), V=document.getElementById('video');
+const fmt=n=>n.toLocaleString('fr-FR');
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function el(tag,parent,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;parent.append(e);return e}
+function btn(parent,txt,fn,cls){const b=el('button',parent,txt,cls);b.type='button';b.onclick=fn;return b}
+
+/* Son : YouTube et mélodies */
+let lecteur,minuteur,audio,ecoute;
+function stop(){clearInterval(minuteur);try{lecteur?.pauseVideo()}catch{}audio?.close();audio=null;ecoute?.abort();ecoute=null}
+function vider(){stop();V.hidden=true;E.textContent='';scrollTo(0,0)}
+function idVideo(u){return (u.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/)||[])[1]}
+function jouerVideo(c,fini,erreur){
+  if(!window.YT?.Player)return erreur('YouTube n’est pas chargé. Vérifiez la connexion.');
+  V.hidden=false;const id=idVideo(c.lien),limite=Number(c.pause);
+  const surveiller=()=>{clearInterval(minuteur);minuteur=setInterval(()=>{if(lecteur.getCurrentTime?.()>=limite){clearInterval(minuteur);lecteur.pauseVideo();fini()}},100)};
+  if(lecteur){lecteur.loadVideoById(id);surveiller();return}
+  lecteur=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0},events:{
+    onReady:e=>{e.target.playVideo();surveiller()},
+    onError:()=>erreur('Cette vidéo refuse d’être lue ici. Choisissez un autre lien.')}});
+}
+function jouerMelodie(txt,fini){
+  audio=new AudioContext();const demi={C:0,D:2,E:4,F:5,G:7,A:9,B:11};let t=audio.currentTime+.05;
+  for(const n of txt.split(' ')){const [note,d=1]=n.split(':'),duree=d*.4,o=audio.createOscillator(),g=audio.createGain();
+    o.type='triangle';o.frequency.value=261.63*2**(demi[note]/12);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+duree*.95);
+    o.connect(g).connect(audio.destination);o.start(t);o.stop(t+duree);t+=duree}
+  minuteur=setInterval(()=>{if(audio.currentTime>=t){clearInterval(minuteur);fini()}},100);
+}
+
+/* Écrans */
+function accueil(){vider();const p=el('div',E,undefined,'pile');
+  btn(p,'NOUVELLE PARTIE',()=>{partie={niveau:0,faits:[],aides:2,nom:partie?.nom||'Joueur'};ecrire('partie',partie);plateau()},'or');
+  btn(p,'CONTINUER',plateau).disabled=!partie;
+  btn(p,'MES CHANSONS',editeur)}
+function plateau(){vider();
+  if(!partie)return accueil();
+  el('h2',E,'Choisissez un thème');el('p',E,`${partie.nom}, vous jouez pour ${fmt(GAINS[partie.niveau])}`);
+  const g=el('div',E,undefined,'plateau'),gains=el('div',g,undefined,'col'),liste=el('div',g,undefined,'col'),outils=el('div',g,undefined,'col outils');
+  for(let i=GAINS.length-1;i>=0;i--){
+    el('div',gains,fmt(GAINS[i]),'gain'+(i===partie.niveau?' ici':'')+(PALIERS.includes(i)?' palier':''));
+    const t=i===9?9:8-i; // thèmes libres affichés au-dessus de 250
+    const b=btn(liste,themes[t].nom,()=>choix(t));
+    b.disabled=partie.faits.includes(t)||(t===9)!==(partie.niveau===9);
+  }
+  const nom=btn(outils,'👤',()=>{vider();el('h2',E,'Nom du joueur');const i=el('input',E);i.value=partie.nom;btn(E,'Enregistrer',()=>{partie.nom=i.value.trim()||'Joueur';ecrire('partie',partie);plateau()},'or')});
+  nom.setAttribute('aria-label','Nom du joueur');
+  btn(outils,'💬'+partie.aides,()=>alert(`Il vous reste ${partie.aides} aide(s). Utilisez-les pendant une chanson.`)).setAttribute('aria-label','Aides');
+  btn(outils,'📋',editeur).setAttribute('aria-label','Mes chansons');
+  btn(outils,'🔄',()=>{if(confirm('Recommencer la partie ?')){partie={...partie,niveau:0,faits:[],aides:2};ecrire('partie',partie);plateau()}}).setAttribute('aria-label','Recommencer');
+}
+function choix(t){vider();el('h2',E,'Choisissez une chanson');el('p',E,themes[t].nom);const p=el('div',E,undefined,'pile');
+  themes[t].chansons.forEach(c=>{const b=btn(p,c.titre||'(chanson vide)',()=>chanson(t,c));el('small',b,[c.artiste,c.annee].filter(Boolean).join(' · '));b.disabled=!c.reponse});
+  btn(E,'Retour',plateau)}
+function chanson(t,c){vider();el('h2',E,c.titre);
+  const info=el('p',E),zone=el('div',E),video=c.lien&&idVideo(c.lien)&&Number(c.pause)>0;
+  let pret=false;
+  const repondre=()=>{if(pret)return;pret=true;info.textContent='À vous !';
+    el('p',zone,c.paroles,'paroles');const n=c.reponse.trim().split(/\s+/);
+    el('p',zone,n.map(()=>'_____').join(' '),'trou');el('p',zone,`${n.length} mot(s) à trouver`);
+    const i=el('input',zone);i.placeholder='Parlez ou tapez votre réponse';i.setAttribute('aria-label','Votre réponse');
+    const p=el('div',zone,undefined,'pile');
+    const micro=btn(p,'🎤 Répondre à la voix',()=>{
+      const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!R){info.textContent='Reconnaissance vocale indisponible sur ce navigateur : tapez la réponse.';return}
+      stop();ecoute=new R();ecoute.lang='fr-FR';info.textContent='Je vous écoute…';
+      ecoute.onresult=e=>{i.value=e.results[0][0].transcript;info.textContent='Vérifiez puis validez.'};
+      ecoute.onerror=()=>info.textContent='Je n’ai pas entendu. Autorisez le micro, réessayez ou tapez.';
+      ecoute.start()});
+    const aide=btn(p,`Aide : premières lettres (${partie.aides})`,()=>{partie.aides--;ecrire('partie',partie);i.placeholder=n.map(m=>m[0]+'…').join(' ');aide.disabled=true});
+    aide.disabled=!partie.aides;
+    btn(p,'Valider',()=>{if(norm(i.value))verdict(t,c,i.value)},'or');
+  };
+  const lancer=()=>{ if(video){info.textContent='Écoutez…';jouerVideo(c,repondre,m=>{info.textContent=m;repondre()})}
+    else if(c.melodie){info.textContent='Écoutez…';stop();jouerMelodie(c.melodie,repondre)}
+    else{repondre()}};
+  const p=el('div',E,undefined,'pile');
+  const go=btn(p,video||c.melodie?'▶ Lancer la musique':'Voir les paroles',()=>{go.textContent='🔄 Réécouter';lancer();if(!video&&!c.melodie)go.remove()},'or');
+  btn(p,'Retour aux thèmes',()=>{if(!pret||confirm('Abandonner cette chanson ?'))plateau()});
+}
+function verdict(t,c,dit){vider();const ok=norm(dit)===norm(c.reponse);
+  const titre=el('h2',E,ok?'Bravo !':'Raté…');titre.style.color=ok?'var(--ok)':'var(--non)';
+  el('p',E,`Votre réponse : ${dit}`);el('p',E,`Attendu : ${c.reponse}`);
+  const p=el('div',E,undefined,'pile');
+  const fin=total=>{vider();el('h2',E,'Partie terminée');el('p',E,`Vous repartez avec ${fmt(total)} points.`);partie=null;ecrire('partie',null);btn(E,'Menu',accueil,'or')};
+  const gagne=()=>{partie.faits.push(t);partie.niveau++;if(partie.niveau===GAINS.length)return fin(GAINS[9]);ecrire('partie',partie);plateau()};
+  const perdu=()=>fin(partie.niveau>3?GAINS[3]:0);
+  if(ok){btn(p,'Continuer',gagne,'or');if(partie.niveau<9)btn(p,'Je m’arrête avec mes points',()=>fin(GAINS[partie.niveau]))}
+  else{btn(p,'Terminer',perdu,'or');btn(p,'La voix s’est trompée : j’avais juste',()=>verdict(t,c,c.reponse))}
+}
+function editeur(){vider();el('h2',E,'Mes chansons');
+  el('p',E,'Pour une vraie musique : collez un lien YouTube, indiquez la seconde de la pause, les paroles affichées et les mots à trouver.');
+  themes.forEach((th,ti)=>{const d=el('details',E);el('summary',d,`${ti+1}. ${th.nom}`);
+    const champ=(obj,cle,nom,zone)=>{const l=el('label',d,nom),i=el(zone?'textarea':'input',l);i.value=obj[cle];if(zone)i.rows=4;i.oninput=()=>{obj[cle]=i.value;if(cle==='lien'||cle==='titre')obj.melodie='';ecrire('themes',themes)}};
+    champ(th,'nom','Nom du thème');
+    th.chansons.forEach((c,k)=>{el('h3',d,`Chanson ${k+1}`);champ(c,'titre','Titre');champ(c,'artiste','Interprète');champ(c,'annee','Année');champ(c,'lien','Lien YouTube');champ(c,'pause','Pause à la seconde (ex. 42.5)');champ(c,'paroles','Paroles affichées avant le trou',true);champ(c,'reponse','Mots à trouver')})});
+  const p=el('div',E,undefined,'pile');btn(p,'Retour au menu',accueil,'or');
+  btn(p,'Remettre les chansons d’origine',()=>{if(confirm('Effacer vos chansons ?')){themes=structuredClone(DEFAUT);ecrire('themes',themes);editeur()}})}
+document.getElementById('burger').onclick=accueil;
+accueil();
+</script>
+</body>
+</html>
